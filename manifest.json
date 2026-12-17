@@ -1,0 +1,10 @@
+{
+  "name": "povo回数券",
+  "short_name": "povo回数券",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffe11a",
+  "theme_color": "#ffe11a",
+  "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]
+}

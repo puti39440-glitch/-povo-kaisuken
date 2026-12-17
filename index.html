@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>povo回数券</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="povo回数券">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffe11a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe11a,#2b2600);--ink:light-dark(#1c1a10,#fff6c2);--card:light-dark(#fff,#3d370c);--soft:light-dark(#f4efd2,#544c18);--btn:light-dark(#1c1a10,#ffe11a);--btnink:light-dark(#fff,#1c1a10);--hot:light-dark(#c92a1c,#ff9a8a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 140px max(16px,env(safe-area-inset-left))}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:4px 0 18px}
+h2{font-size:18px;line-height:1.35;margin:0}
+p{margin:0}
+button,input,textarea{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:0}
+button{background:var(--soft);padding:8px 16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.t{background:var(--card);border-radius:20px;margin-bottom:18px;padding:20px 18px 10px}
+.n{display:flex;align-items:baseline;gap:6px;font-weight:700;margin-top:6px}
+.n b{font-size:68px;line-height:1.1;font-weight:800}
+.hot{color:var(--hot);font-weight:700}
+.s{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
+.s i{height:28px;border-radius:6px;background:#ffe11a}
+.s i.u{background:var(--soft);position:relative}
+.s i.u::after{content:"";position:absolute;inset:0;margin:auto;width:10px;height:10px;border-radius:50%;background:var(--bg)}
+.c{border-top:2px dashed var(--soft);margin:14px -18px 0;padding:14px 18px 0}
+code{font:700 17px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.go{width:100%;min-height:58px;background:var(--btn);color:var(--btnink);font-size:18px;margin-top:10px}
+.go.warn{background:var(--hot);color:#fff}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"＋";margin-right:6px}details[open]>summary::before{content:"－"}
+.r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.r div{display:flex;align-items:center;gap:10px}
+.box{background:var(--card);border-radius:20px;padding:14px 18px;margin-bottom:18px}
+label{display:block;font-weight:700;margin:8px 0}
+textarea,input{display:block;width:100%;background:var(--soft);padding:8px 12px;font-size:16px}
+textarea{min-height:120px}
+.box button.w{width:100%;margin-top:10px}
+#toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:528px;margin:auto;background:var(--btn);color:var(--btnink);border-radius:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700}
+#toast[hidden]{display:none}#toast button{flex:none;color:var(--ink)}
+</style></head><body><main>
+<h1>povo回数券</h1>
+<div id="list" aria-live="polite"></div>
+<div class="box"><label for="paste">コードを追加</label>
+<textarea id="paste" placeholder="povoのメール本文をまるごと貼り付け（引き継ぎテキストもここ）"></textarea>
+<button class="w" id="read">読み取って追加</button>
+<details><summary>手で入力する</summary><form id="add">
+<label>名前<input id="fn" required placeholder="データ使い放題（1時間）"></label>
+<label>コード<input id="fc" required autocapitalize="characters" autocomplete="off"></label>
+<label>使える回数<input id="ft" type="number" inputmode="numeric" min="1" max="200" value="1" required></label>
+<label>入力期限<input id="fe" type="date" required></label>
+<button class="w">追加</button></form></details>
+<details><summary>バックアップ</summary><p>機種変更のときなどに、この文字を新しいスマホの「コードを追加」に貼ると引き継げます。</p><button class="w" id="bk">バックアップをコピー</button></details></div>
+<details class="box" id="old" hidden><summary>使い終わり・期限切れ・非表示</summary><div id="olds"></div></details>
+</main><div id="toast" role="status" hidden><span id="tt"></span><button id="undo">取り消す</button></div>
+<script>
+{
+const KEY='povo-codes-v1',$=i=>document.getElementById(i),open=new Set();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const day=s=>{const a=String(s).split('-').map(Number);return Date.UTC(a[0],a[1]-1,a[2])/864e5};
+const left=c=>day(c.expires)-day(today());
+const used=c=>(+c.base||0)+c.uses.length;
+const rest=c=>Math.max(0,c.total-used(c));
+const hours=n=>{const m=String(n).match(/（(\d+)時間）/);return m?+m[1]:0};
+const clock=d=>(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+p2(d.getMinutes());
+const clean=c=>({code:String(c.code).toUpperCase(),name:String(c.name||'povoコード'),total:Math.max(1,+c.total||1),expires:String(c.expires),base:+c.base||0,uses:Array.isArray(c.uses)?c.uses.map(String):[],hidden:!!c.hidden});
+let rows=[],undoFn=null,timer=0,armed=null;
+try{rows=(JSON.parse(localStorage.getItem(KEY))||[]).map(clean)}catch(e){rows=[]}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){toast('保存できませんでした')}draw()};
+const find=id=>rows.find(r=>r.code===id);
+
+const toast=(t,fn)=>{$('tt').textContent=t;undoFn=fn||null;$('undo').hidden=!fn;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,fn?12000:5000)};
+$('undo').onclick=()=>{const f=undoFn;$('toast').hidden=true;if(f)f()};
+
+const card=c=>{
+ const r=rest(c),l=left(c),h=hours(c.name),last=c.uses.length?new Date(c.uses[c.uses.length-1]):null;
+ const end=last&&h?new Date(+last+h*36e5):null,warn=armed===c.code;
+ return `<section class="t" data-id="${esc(c.code)}"><h2>${esc(c.name)}</h2>
+<div class="n">あと<b>${r}</b>回<span>／ ${c.total}回</span></div>
+<p class="${l<=7?'hot':''}">期限 ${esc(c.expires.replaceAll('-','/'))}（${l?'あと'+l+'日':'今日まで'}）</p>
+<div class="s" aria-hidden="true">${Array.from({length:Math.min(c.total,200)},(_,i)=>`<i class="${i<used(c)?'u':''}"></i>`).join('')}</div>
+${end&&end>new Date()?`<p class="hot">使い放題中：${clock(end)} ごろまで</p>`:''}
+<div class="c"><code>${esc(c.code)}</code><button class="go${warn?' warn':''}" data-a="use">${warn?'さっき使ったばかり。もう1回使う？':'コピーして1回使う'}</button>
+<details ${open.has(c.code)?'open':''}><summary>回数をなおす・履歴</summary>
+<div class="r">使った回数<div><button data-a="minus" aria-label="1回減らす">−</button><b>${used(c)}</b><button data-a="plus" aria-label="1回増やす">＋</button></div></div>
+${c.uses.slice(-10).reverse().map(x=>`<p>${clock(new Date(x))} に使用</p>`).join('')}
+<div class="r" style="margin-top:8px"><button data-a="copy">コピーだけする</button><button data-a="hide">非表示にする</button></div></details></div></section>`};
+
+const draw=()=>{
+ const on=c=>!c.hidden&&rest(c)>0&&left(c)>=0;
+ const a=rows.filter(on).sort((x,y)=>day(x.expires)-day(y.expires)),b=rows.filter(c=>!on(c));
+ $('list').innerHTML=a.length?a.map(card).join(''):'<div class="box">使えるコードはまだありません。下にpovoのメール本文を貼り付けてください。</div>';
+ $('old').hidden=!b.length;
+ $('olds').innerHTML=b.map(c=>`<div class="r" data-id="${esc(c.code)}"><span>${esc(c.name)}<br>${used(c)}／${c.total}回使用・期限 ${esc(c.expires)}</span><div>${c.hidden?'<button data-a="show">戻す</button>':rest(c)===0&&left(c)>=0?'<button data-a="minus">1回戻す</button>':''}<button data-a="del">削除</button></div></div>`).join('');
+};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(e){return false}};
+
+document.addEventListener('toggle',e=>{const s=e.target.closest?.('section[data-id]');if(s&&e.target.isConnected)e.target.open?open.add(s.dataset.id):open.delete(s.dataset.id)},true);
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-a]');if(!b)return;
+ const id=b.closest('[data-id]').dataset.id,c=find(id);if(!c)return;
+ const a=b.dataset.a;
+ if(a==='use'||a==='copy'){
+  if(!await copy(c.code)){toast('コピーできませんでした。コードを長押ししてコピーしてください（回数は減らしていません）');return}
+  if(a==='copy'){toast('コピーしました（回数はそのまま）');return}
+  const last=c.uses.length?Date.parse(c.uses[c.uses.length-1]):0;
+  if(Date.now()-last<60000&&armed!==id){armed=id;draw();toast('コピーしました。1分以内の2回目なので、まだ数えていません');setTimeout(()=>{if(armed===id){armed=null;draw()}},15000);return}
+  armed=null;const at=new Date().toISOString();c.uses.push(at);store();
+  toast('コピー完了。povoアプリの「プロモコード」に貼り付けてね',()=>{const n=find(id);if(n){n.uses=n.uses.filter(x=>x!==at);store()}});
+  return;
+ }
+ if(a==='plus'&&rest(c)>0)c.base++;
+ if(a==='minus'&&used(c)>0){if(c.base>0)c.base--;else c.uses.pop()}
+ if(a==='hide'){c.hidden=true;toast('非表示にしました',()=>{c.hidden=false;store()})}
+ if(a==='show')c.hidden=false;
+ if(a==='del'){const i=rows.indexOf(c);rows.splice(i,1);toast('削除しました',()=>{rows.splice(i,0,c);store()})}
+ store();
+});
+
+const addAll=list=>{let n=0,s=0;for(const c of list){if(!/^[A-Z0-9]{5,30}$/.test(c.code)||!/^\d{4}-\d\d-\d\d$/.test(c.expires))continue;const o=find(c.code);if(o){if(c.uses.length||c.base){Object.assign(o,c);s++}continue}rows.push(c);n++}store();return[n,s]};
+$('add').onsubmit=e=>{e.preventDefault();
+ const c=clean({code:$('fc').value.trim(),name:$('fn').value.trim(),total:$('ft').value,expires:$('fe').value});
+ if(!/^[A-Z0-9]{5,30}$/.test(c.code))return toast('コードは英数字で入れてください');
+ if(find(c.code))return toast('このコードは登録済みです');
+ addAll([c]);e.target.reset();toast('追加しました')};
+
+const iso=m=>m[1]+'-'+p2(m[2])+'-'+p2(m[3]),DT=/(\d{4})年(\d{1,2})月(\d{1,2})日/;
+const parse=body=>{
+ const t=body.replace(/https?:\/\/[^\s)]+/g,''),out=[];
+ for(const line of t.split('\n')){
+  const f=line.split(/[|｜\t]/).map(x=>x.trim()).filter(Boolean),d=f[3]&&f[3].match(DT);
+  if(f.length>=4&&d&&/^[A-Z0-9]{8,20}$/.test(f[1])&&+f[2])out.push({name:f[0],code:f[1],total:+f[2],expires:iso(d)});
+ }
+ if(!out.length){
+  const k=t.match(/(?:^|[^A-Za-z0-9])((?=[A-Z]*\d)[A-Z][A-Z0-9]{9,17})(?![A-Za-z0-9])/),i=t.indexOf('入力期限'),d=i>=0&&t.slice(i).match(DT),n=t.match(/■\s*(.+)/);
+  if(k&&d)out.push({name:(n?n[1]:'povoコード').replace(k[1],'').replace(/プロモコード\s*$/,'').trim(),code:k[1],total:1,expires:iso(d)});
+ }
+ return out.map(c=>clean({...c,name:c.name.replace(/^プリペイドコード/,'').trim()}));
+};
+$('read').onclick=()=>{
+ const v=$('paste').value.trim();if(!v)return toast('メール本文を貼り付けてください');
+ let list;
+ try{const j=JSON.parse(v);list=(Array.isArray(j)?j:j.codes||[]).map(clean)}catch(e){list=parse(v)}
+ if(!list.length)return toast('コードが見つかりませんでした。「手で入力する」から追加してください');
+ const[n,s]=addAll(list);$('paste').value='';
+ toast(n||s?(n?n+'件追加':'')+(n&&s?'・':'')+(s?s+'件の回数を引き継ぎ':''):'もう登録済みのコードでした');
+};
+$('bk').onclick=async()=>toast(await copy(JSON.stringify({codes:rows}))?'バックアップをコピーしました。メモなどに貼って保存してね':'コピーできませんでした');
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
